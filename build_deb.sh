@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_NAME="odr-media-player"
-PKG_VERSION="${1:-1.1.3}"
+PKG_VERSION="${1:-1.1.4}"
 PKG_ARCH="all"
 DIST_DIR="$ROOT_DIR/dist"
 BUILD_DIR="$DIST_DIR/build"
