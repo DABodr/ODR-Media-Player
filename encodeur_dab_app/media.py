@@ -1009,26 +1009,72 @@ def _title_card_palette(seed_text):
     return primary, secondary
 
 
+def _scale_pixbuf_to_frame(src, target_width, target_height, fill=False):
+    src_width = max(1, src.get_width())
+    src_height = max(1, src.get_height())
+    if fill:
+        scale = max(target_width / src_width, target_height / src_height)
+    else:
+        scale = min(target_width / src_width, target_height / src_height)
+    scaled_width = max(1, int(round(src_width * scale)))
+    scaled_height = max(1, int(round(src_height * scale)))
+    scaled = src.scale_simple(scaled_width, scaled_height, GdkPixbuf.InterpType.BILINEAR)
+    if scaled is None:
+        raise ValueError("Unable to scale artwork.")
+    offset_x = (target_width - scaled_width) // 2
+    offset_y = (target_height - scaled_height) // 2
+    return scaled, offset_x, offset_y
+
+
+def _soften_pixbuf(pixbuf, divisor=18):
+    small_width = max(1, pixbuf.get_width() // max(1, divisor))
+    small_height = max(1, pixbuf.get_height() // max(1, divisor))
+    reduced = pixbuf.scale_simple(small_width, small_height, GdkPixbuf.InterpType.BILINEAR)
+    if reduced is None:
+        return pixbuf
+    softened = reduced.scale_simple(
+        pixbuf.get_width(),
+        pixbuf.get_height(),
+        GdkPixbuf.InterpType.BILINEAR,
+    )
+    return softened or pixbuf
+
+
 def _draw_title_card_background(cr, width, height, artwork_path, artist, title, album, cover_only=False):
     if artwork_path and os.path.isfile(artwork_path):
         try:
             src = GdkPixbuf.Pixbuf.new_from_file(artwork_path)
             if cover_only:
-                cr.set_source_rgb(1, 1, 1)
+                background, bg_x, bg_y = _scale_pixbuf_to_frame(src, width, height, fill=True)
+                background = _soften_pixbuf(background)
+                Gdk.cairo_set_source_pixbuf(cr, background, bg_x, bg_y)
                 cr.paint()
-                scale = min(width / src.get_width(), height / src.get_height())
+
+                wash = cairo.LinearGradient(0, 0, 0, height)
+                wash.add_color_stop_rgba(0.0, 0.02, 0.02, 0.02, 0.10)
+                wash.add_color_stop_rgba(1.0, 0.02, 0.02, 0.02, 0.26)
+                cr.rectangle(0, 0, width, height)
+                cr.set_source(wash)
+                cr.fill()
+
+                scaled, offset_x, offset_y = _scale_pixbuf_to_frame(src, width, height, fill=False)
+                Gdk.cairo_set_source_pixbuf(cr, scaled, offset_x, offset_y)
+                cr.paint()
+
+                cr.set_source_rgba(1, 1, 1, 0.16)
+                cr.rectangle(
+                    offset_x + 0.5,
+                    offset_y + 0.5,
+                    max(1, scaled.get_width() - 1),
+                    max(1, scaled.get_height() - 1),
+                )
+                cr.set_line_width(1.0)
+                cr.stroke()
+                return True
             else:
-                scale = max(width / src.get_width(), height / src.get_height())
-            scaled_width = max(1, int(round(src.get_width() * scale)))
-            scaled_height = max(1, int(round(src.get_height() * scale)))
-            scaled = src.scale_simple(scaled_width, scaled_height, GdkPixbuf.InterpType.BILINEAR)
-            offset_x = (width - scaled_width) // 2
-            offset_y = (height - scaled_height) // 2
+                scaled, offset_x, offset_y = _scale_pixbuf_to_frame(src, width, height, fill=True)
             Gdk.cairo_set_source_pixbuf(cr, scaled, offset_x, offset_y)
             cr.paint()
-
-            if cover_only:
-                return True
 
             overlay = cairo.LinearGradient(0, 0, width, 0)
             overlay.add_color_stop_rgba(0.0, 0.04, 0.06, 0.09, 0.82)
