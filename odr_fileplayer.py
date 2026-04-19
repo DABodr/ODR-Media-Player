@@ -3591,6 +3591,7 @@ class ODRFilePlayer(Gtk.Window):
         candidate_pids = self._window_candidate_pids(pid)
         if not candidate_pids:
             return ""
+        candidate_rank = {candidate_pid: index for index, candidate_pid in enumerate(candidate_pids)}
         try:
             output = subprocess.check_output(
                 ["wmctrl", "-lp"],
@@ -3601,6 +3602,8 @@ class ODRFilePlayer(Gtk.Window):
         except Exception:
             return ""
 
+        best_rank = None
+        best_title = ""
         for line in output.splitlines():
             parts = line.split(None, 4)
             if len(parts) < 5:
@@ -3609,11 +3612,18 @@ class ODRFilePlayer(Gtk.Window):
                 window_pid = int(parts[2])
             except (TypeError, ValueError):
                 continue
-            if window_pid in candidate_pids:
-                title = parts[4].strip()
-                if title:
-                    return title
-        return ""
+            rank = candidate_rank.get(window_pid)
+            if rank is None:
+                continue
+            title = parts[4].strip()
+            if not title:
+                continue
+            if best_rank is None or rank < best_rank:
+                best_rank = rank
+                best_title = title
+                if rank == 0:
+                    break
+        return best_title
 
     def _window_title_from_atspi(self, pid):
         try:

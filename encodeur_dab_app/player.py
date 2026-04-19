@@ -1,5 +1,12 @@
 import os
+import shutil
+import subprocess
 from urllib.parse import urlparse
+
+from .pulseaudio import default_sink_name
+
+
+_PULSESINK_AVAILABLE = None
 
 
 def build_playlist_entry(index, track):
@@ -103,5 +110,52 @@ def build_pipeline(path, volume, loop_card, sample_rate=48000, local_monitor=Fal
         f't. ! queue ! level name=lvl interval=300000000 post-messages=true ! fakesink'
     )
     if local_monitor:
-        pipeline += ' t. ! queue ! autoaudiosink'
+        # Route desktop monitoring explicitly to the real desktop sink and keep
+        # the loopback/encoder branch as the timing master.
+        pipeline += (
+            " t. ! queue leaky=downstream max-size-buffers=0 "
+            f"max-size-bytes=0 max-size-time=250000000 ! {_local_monitor_sink()}"
+        )
     return pipeline
+
+
+def _local_monitor_sink():
+    sink_name = _default_desktop_sink_name()
+    if sink_name and _pulsesink_available():
+        escaped = sink_name.replace("\\", "\\\\").replace('"', '\\"')
+        return (
+            f'pulsesink device="{escaped}" '
+            "buffer-time=400000 latency-time=100000 provide-clock=false sync=false"
+        )
+    return "autoaudiosink"
+
+
+def _default_desktop_sink_name():
+    sink_name = (default_sink_name() or "").strip()
+    if not sink_name or sink_name == "odr_fileplayer_capture":
+        return ""
+    return sink_name
+
+
+def _pulsesink_available():
+    global _PULSESINK_AVAILABLE
+    if _PULSESINK_AVAILABLE is not None:
+        return _PULSESINK_AVAILABLE
+
+    gst_inspect = shutil.which("gst-inspect-1.0")
+    if not gst_inspect:
+        _PULSESINK_AVAILABLE = False
+        return _PULSESINK_AVAILABLE
+
+    try:
+        result = subprocess.run(
+            [gst_inspect, "pulsesink"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            check=False,
+        )
+        _PULSESINK_AVAILABLE = result.returncode == 0
+    except Exception:
+        _PULSESINK_AVAILABLE = False
+    return _PULSESINK_AVAILABLE
