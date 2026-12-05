@@ -85,5 +85,6 @@ fi
 find "$PKG_DIR" -type d -exec chmod 755 {} +
 find "$PKG_DIR/usr/share/odr-media-player" -type f -name '*.py' -exec chmod 644 {} +
 
-dpkg-deb --build "$PKG_DIR" "$OUTPUT_DEB"
+# files owned by root once installed (not by the uid that ran the build)
+dpkg-deb --root-owner-group --build "$PKG_DIR" "$OUTPUT_DEB"
 echo "Built package: $OUTPUT_DEB"
