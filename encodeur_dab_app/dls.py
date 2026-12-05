@@ -29,8 +29,9 @@ def build_dls_content(default_text, use_file_metadata, use_dl_plus, artist, titl
             "DL_PLUS=1",
             "DL_PLUS_ITEM_TOGGLE=0",
             "DL_PLUS_ITEM_RUNNING=1",
-            f"DL_PLUS_TAG=4 0 {artist_len}",
-            f"DL_PLUS_TAG=1 {title_start} {title_len}",
+            # length marker = length - 1 (ETSI TS 102 980, as odr-padenc sends it)
+            f"DL_PLUS_TAG=4 0 {artist_len - 1}",
+            f"DL_PLUS_TAG=1 {title_start} {title_len - 1}",
             "##### parameters } #####",
             payload,
         ]
