@@ -64,7 +64,7 @@ def detect_loop_card():
         out = subprocess.check_output(
             ["arecord", "-l"],
             stderr=subprocess.DEVNULL,
-            env={"LC_ALL": "C", **os.environ},
+            env={**os.environ, "LC_ALL": "C"},  # LC_ALL last: a French locale prints "carte N"
             timeout=5,
         ).decode()
     except Exception:
