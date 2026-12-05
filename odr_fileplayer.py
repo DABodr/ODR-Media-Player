@@ -4126,6 +4126,9 @@ class ODRFilePlayer(Gtk.Window):
         player_alive = self.runtime.proc_player is not None
         audio_alive = is_running(self.runtime.proc_audioenc)
         pad_alive = is_running(self.runtime.proc_padenc)
+        # nothing running: quit without asking (response was unset, the handler raised and the
+        # window was destroyed while the process kept running, invisible)
+        response = Gtk.ResponseType.YES
         if player_alive or audio_alive or pad_alive:
             dlg = Gtk.MessageDialog(parent=self, modal=True,
                 message_type=Gtk.MessageType.QUESTION,
