@@ -3151,6 +3151,8 @@ class ODRFilePlayer(Gtk.Window):
 
     def on_slide_source_changed(self, widget):
         self._update_sls_source_preview()
+        # the slide options are odr-padenc arguments (-d / -s): offer the encoder restart
+        self._refresh_restart_button()
 
     def on_output_slide_clicked(self, widget, event):
         if getattr(event, "button", 0) != 1:
@@ -3439,6 +3441,8 @@ class ODRFilePlayer(Gtk.Window):
             self.cmb_pad_len.get_active_text() or "58",
             int(self.spn_gain.get_value()),
             self._get_output_uri(),
+            # odr-padenc command: slideshow on / off (-d) and slide interval (-s)
+            build_pad_cmd(self._encoder_options()),
         )
 
     def _refresh_restart_button(self):
