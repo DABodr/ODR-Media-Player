@@ -21,6 +21,22 @@ def strip_track_number(value):
     return _TRACK_NUMBER_RE.sub("", (value or "").strip(), count=1)
 
 
+def find_top_level(value, separator):
+    """First position of separator outside (...) / [...] / {...}, or -1.
+
+    "Martin Solveig (I want you - Laidback Luke RmX)" must not be split inside the brackets.
+    """
+    depth = 0
+    for index, char in enumerate(value):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        elif depth == 0 and value.startswith(separator, index):
+            return index
+    return -1
+
+
 def sanitize_broadcast_metadata(artist, title):
     return _sanitize_broadcast_label(artist), _sanitize_broadcast_label(title)
 
@@ -33,6 +49,8 @@ def _sanitize_broadcast_label(value):
 
 def build_dls_content(default_text, use_file_metadata, use_dl_plus, artist, title):
     artist, title = sanitize_broadcast_metadata(artist, title)
+    if artist and artist.casefold() == title.casefold():
+        artist = ""  # same text in both tags: "X - X" on air, send the title alone
 
     if not use_file_metadata or not (artist or title):
         return (default_text or "") + "\n"
