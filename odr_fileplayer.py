@@ -34,7 +34,7 @@ from encodeur_dab_app.app_config import (
     REPEAT_MODE_OFF,
     normalize_repeat_mode,
 )
-from encodeur_dab_app.config_store import read_config_file, write_flat_config
+from encodeur_dab_app.config_store import atomic_write_text, read_config_file, write_flat_config
 from encodeur_dab_app.dls import build_dls_content
 from encodeur_dab_app.encoder import (
     EncoderOptions,
@@ -96,6 +96,8 @@ class ODRFilePlayer(Gtk.Window):
     PLAYER_UNITY_VOLUME = 100
     LOG_MAX_LINES = 5000
     LOG_TRIM_TO_LINES = 4000
+    PAD_RESTART_MAX = 3
+    PAD_RESTART_WINDOW_S = 300
     PLAYLIST_GROUP_PREFIX_FOLDER = "folder:"
     PLAYLIST_GROUP_STREAMS = "__streams__"
     PLAYLIST_GROUP_APP_AUDIO = "__app_audio__"
@@ -146,6 +148,7 @@ class ODRFilePlayer(Gtk.Window):
         self._player_seek_dragging = False
         self._player_recovery_source_id = 0
         self._encoder_recovery_source_id = 0
+        self._pad_restart_times = []
         self._encoder_recovery_deadline = 0.0
 
         # ---- Init GStreamer ----
@@ -3281,10 +3284,12 @@ class ODRFilePlayer(Gtk.Window):
             self.runtime.stopping_audio = True
             self.runtime.proc_audioenc.terminate()
             self.log(f"odr-audioenc stopped (SIGTERM pid={self.runtime.proc_audioenc.pid})")
+            self._schedule_force_kill(self.runtime.proc_audioenc, "odr-audioenc")
         if pad_running:
             self.runtime.stopping_pad = True
             self.runtime.proc_padenc.terminate()
             self.log(f"odr-padenc stopped (SIGTERM pid={self.runtime.proc_padenc.pid})")
+            self._schedule_force_kill(self.runtime.proc_padenc, "odr-padenc")
 
         if restart and not audio_running and not pad_running:
             self.runtime.restart_pending = False
@@ -3304,6 +3309,19 @@ class ODRFilePlayer(Gtk.Window):
             self.btn_stop_enc.set_sensitive(False)
             self.runtime.applied_encoder_signature = None
             self._refresh_restart_button()
+
+    def _schedule_force_kill(self, proc, name, delay_seconds=4):
+        # A process stuck on SIGTERM (blocked ALSA / network output) kept running: the next
+        # Start then failed on the busy loopback device or PAD socket.
+        def force_kill():
+            if is_running(proc):
+                try:
+                    proc.kill()
+                    self.log(f"{name} did not stop after {delay_seconds} s: SIGKILL (pid={proc.pid})")
+                except OSError:
+                    pass
+            return False
+        GLib.timeout_add_seconds(delay_seconds, force_kill)
 
     def _on_audioenc_data(self, source, condition):
         if condition & GLib.IO_HUP:
@@ -3363,6 +3381,7 @@ class ODRFilePlayer(Gtk.Window):
                 self._refresh_restart_button()
 
     def _on_padenc_exit(self, pid, status):
+        unexpected = not self.runtime.stopping_pad and is_running(self.runtime.proc_audioenc)
         if self.runtime.stopping_pad:
             self.runtime.pad_crash = False
             self.runtime.stopping_pad = False
@@ -3371,6 +3390,21 @@ class ODRFilePlayer(Gtk.Window):
         code = decode_exit_status(status)
         self.log(f"odr-padenc exited (code={code})")
         self._update_status()
+        if unexpected and not self.runtime.restart_pending:
+            # odr-padenc died alone: audio stayed on air without DLS / slides and nothing
+            # restarted it. Restart the whole encoder (odr-padenc must start before odr-audioenc),
+            # at most PAD_RESTART_MAX times per PAD_RESTART_WINDOW_S to avoid a restart loop.
+            now = time.monotonic()
+            recent = [t for t in self._pad_restart_times if now - t < self.PAD_RESTART_WINDOW_S]
+            if len(recent) < self.PAD_RESTART_MAX:
+                recent.append(now)
+                self._pad_restart_times = recent
+                self.log("odr-padenc stopped unexpectedly: restarting the encoder.")
+                GLib.idle_add(self._restart_all)
+            else:
+                self._pad_restart_times = recent
+                self.log(f"odr-padenc stopped {self.PAD_RESTART_MAX} times in {self.PAD_RESTART_WINDOW_S} s: "
+                         "no more automatic restart (audio continues without PAD).")
         if not is_running(self.runtime.proc_audioenc):
             cleanup_pad_artifacts()
             if self.runtime.restart_pending:
@@ -3506,16 +3540,16 @@ class ODRFilePlayer(Gtk.Window):
             artist = track.artist
             title = track.title
         try:
-            with open(DLS_FILE, "w", encoding="utf-8") as f:
-                f.write(
-                    build_dls_content(
-                        self.txt_dls.get_text(),
-                        self._effective_dls_from_file(),
-                        self._effective_dl_plus(),
-                        artist,
-                        title,
-                    )
-                )
+            atomic_write_text(
+                DLS_FILE,
+                build_dls_content(
+                    self.txt_dls.get_text(),
+                    self._effective_dls_from_file(),
+                    self._effective_dl_plus(),
+                    artist,
+                    title,
+                ),
+            )
         except Exception as e:
             self.log(f"DLS write error: {e}")
 
@@ -4153,6 +4187,16 @@ class ODRFilePlayer(Gtk.Window):
         self._stop_player()
         if audio_alive or pad_alive:
             self._stop_all()
+            # the SIGKILL fallback timer never fires once the main loop has quit: wait here
+            for proc in (self.runtime.proc_audioenc, self.runtime.proc_padenc):
+                if not is_running(proc):
+                    continue
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                except OSError:
+                    pass
         Gtk.main_quit()
         return True
 
