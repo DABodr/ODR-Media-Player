@@ -221,6 +221,18 @@ Output:
 dist/odr-media-player_1.1.4_all.deb
 ```
 
+## Updates
+
+When installed from the `.deb`, the **Update** button in the title bar checks the latest
+GitHub release (also checked once, silently, 20 s after start-up: the button turns blue
+when a new version is out). Installing downloads the `.deb`, checks its SHA-256 against
+the release, asks for the password (`pkexec apt-get install`) and restarts the application.
+Playback and the encoder stop during the installation only and start again afterwards.
+Running from a source folder, the button only tells that a version is available (`git pull`).
+
+Releases are published by the `Release` GitHub Actions workflow (input: version `X.Y.Z`):
+it bumps `encodeur_dab_app/version.py`, builds the `.deb` and its `.sha256`, and publishes them.
+
 ## Configuration and runtime files
 
 Main config file:

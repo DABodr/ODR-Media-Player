@@ -1,0 +1,16 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: python3 -m py_compile odr_fileplayer.py encodeur_dab_app/*.py
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -t . -v

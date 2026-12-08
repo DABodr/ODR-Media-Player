@@ -3,6 +3,7 @@ from gi.repository import Gdk, Gtk
 from .app_config import DEFAULT_DLS_TEXT
 from .constants import BITRATES, PAD_LENGTHS
 from .encoder import EDI_IDENTIFIER_MAX, OUTPUT_PROTOCOLS
+from .version import __version__
 
 
 def build_ui(owner):
@@ -32,7 +33,12 @@ def _append_tab(owner, child, title, scrollable=False):
 def _build_headerbar(owner):
     hb = Gtk.HeaderBar()
     hb.set_show_close_button(True)
-    hb.set_title("ODR Media Player V1.1.4")
+    hb.set_title(f"ODR Media Player V{__version__}")
+
+    owner.btn_update = Gtk.Button(label="Update")
+    owner.btn_update.set_tooltip_text("Check for a new version of ODR Media Player")
+    owner.btn_update.connect("clicked", owner.on_update)
+    hb.pack_end(owner.btn_update)
 
     owner.set_titlebar(hb)
 
