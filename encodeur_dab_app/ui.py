@@ -1,11 +1,13 @@
 from gi.repository import GLib, Gtk
 
+from .theme import COLORS
+
 
 def set_status_label_markup(label, color):
     colors = {
-        "red": "#ff0000",
-        "green": "#00b300",
-        "orange": "#ff8c00",
+        "red": COLORS["red"],
+        "green": COLORS["green"],
+        "orange": COLORS["orange"],
     }
     current_text = label.get_text() or ""
     safe_text = GLib.markup_escape_text(current_text)
