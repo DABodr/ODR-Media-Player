@@ -1,4 +1,4 @@
-# ODR Media Player V1.1.4
+# ODR Media Player V1.2.0
 
 `ODR Media Player` is a GTK3 desktop frontend for a local DAB+ playout and encoding chain based on:
 
@@ -46,7 +46,7 @@ It can also generate and manage:
 - PAD / SLS throughput estimate
 - Debian menu integration when installed from the `.deb`
 
-## V1.1.4 Highlights
+## V1.2.0 Highlights
 
 - Blurred artwork background on cover-only slides instead of plain white side bands
 - Folder-based player view with automatic detection of new tracks in watched music folders
@@ -99,7 +99,7 @@ PAD / metadata path (when enabled)
 If you already built the package:
 
 ```bash
-sudo apt install ./dist/odr-media-player_1.1.4_all.deb
+sudo apt install ./dist/odr-media-player_1.2.0_all.deb
 ```
 
 This installs:
@@ -218,7 +218,7 @@ DISPLAY=:0 python3 odr_fileplayer.py
 Output:
 
 ```text
-dist/odr-media-player_1.1.4_all.deb
+dist/odr-media-player_1.2.0_all.deb
 ```
 
 ## Updates
