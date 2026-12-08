@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG_NAME="odr-media-player"
-PKG_VERSION="${1:-1.1.4}"
+# default: the version of the code (encodeur_dab_app/version.py)
+PKG_VERSION="${1:-$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$ROOT_DIR/encodeur_dab_app/version.py")}"
 PKG_ARCH="all"
 DIST_DIR="$ROOT_DIR/dist"
 BUILD_DIR="$DIST_DIR/build"
@@ -87,4 +88,6 @@ find "$PKG_DIR/usr/share/odr-media-player" -type f -name '*.py' -exec chmod 644 
 
 # files owned by root once installed (not by the uid that ran the build)
 dpkg-deb --root-owner-group --build "$PKG_DIR" "$OUTPUT_DEB"
+# checked by the in-app Update before installing
+(cd "$DIST_DIR" && sha256sum "$(basename "$OUTPUT_DEB")" > "$(basename "$OUTPUT_DEB").sha256")
 echo "Built package: $OUTPUT_DEB"
