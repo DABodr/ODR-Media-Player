@@ -93,6 +93,7 @@ from encodeur_dab_app.pulseaudio import (
 from encodeur_dab_app.runtime_state import RuntimeState
 from encodeur_dab_app.ui import set_status_label_markup, show_message
 from encodeur_dab_app.view_builders import build_ui
+from encodeur_dab_app.theme import COLORS as THEME_COLORS
 from encodeur_dab_app import updater
 from encodeur_dab_app.version import __version__
 
@@ -596,7 +597,7 @@ class ODRFilePlayer(Gtk.Window):
         if is_stream_url(track.path):
             suffix = "<b>- Stream URL</b>"
             if not track.manual_metadata and not self.runtime.stream_live_metadata_seen:
-                suffix += " <span foreground='#c07a00'><i>no live stream metadata</i></span>"
+                suffix += f" <span foreground='{THEME_COLORS['orange']}'><i>no live stream metadata</i></span>"
             return f"{base_label} {suffix}"
 
         folder = os.path.basename(os.path.dirname(track.path.rstrip(os.sep)))
@@ -1406,11 +1407,14 @@ class ODRFilePlayer(Gtk.Window):
             return
 
         cell.set_property("foreground-set", True)
-        cell.set_property("foreground", "#6c757d" if not enabled else ("#1f2937" if is_group else "#000000"))
+        cell.set_property(
+            "foreground",
+            THEME_COLORS["faint"] if not enabled else ("#ffffff" if is_group else THEME_COLORS["text"]),
+        )
         cell.set_property("background-set", bool(is_current and not is_group))
         if is_current and not is_group:
-            cell.set_property("background", "#2ec27e")
-            cell.set_property("foreground", "white")
+            cell.set_property("background", THEME_COLORS["green_dark"])
+            cell.set_property("foreground", "#ffffff")
 
     def on_playlist_group_toggled(self, cell, path):
         try:
@@ -3958,7 +3962,7 @@ class ODRFilePlayer(Gtk.Window):
             return
 
         self.lbl_now_retry.set_markup(
-            f"<span foreground='#c01c28'><i>retry connection: {retry_count}</i></span>"
+            f"<span foreground='{THEME_COLORS['red']}'><i>retry connection: {retry_count}</i></span>"
         )
         self.lbl_now_retry.show()
 

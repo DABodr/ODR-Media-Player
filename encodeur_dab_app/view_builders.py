@@ -3,10 +3,12 @@ from gi.repository import Gdk, Gtk
 from .app_config import DEFAULT_DLS_TEXT
 from .constants import BITRATES, PAD_LENGTHS
 from .encoder import EDI_IDENTIFIER_MAX, OUTPUT_PROTOCOLS
+from .theme import add_class, apply_theme
 from .version import __version__
 
 
 def build_ui(owner):
+    apply_theme()
     _build_headerbar(owner)
     owner.root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     owner.root_box.set_border_width(4)
@@ -135,6 +137,7 @@ def _build_tab_lecteur(owner):
 
 def _build_player_strip(owner):
     frame = Gtk.Frame(label="Now Playing")
+    add_class(frame, "omp-now-strip")
     content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     content.set_border_width(8)
     frame.add(content)
@@ -155,6 +158,7 @@ def _build_player_strip(owner):
     owner.lbl_now.set_use_markup(True)
     owner.lbl_now.set_ellipsize(3)
     owner.lbl_now.set_hexpand(False)
+    add_class(owner.lbl_now, "omp-now-title")
     now_row.pack_start(owner.lbl_now, False, False, 0)
 
     owner.lbl_now_countdown = Gtk.Label(label="—")
@@ -162,6 +166,7 @@ def _build_player_strip(owner):
     owner.lbl_now_countdown.set_width_chars(6)
     owner.lbl_now_countdown.set_hexpand(False)
     owner.lbl_now_countdown.set_margin_start(10)
+    add_class(owner.lbl_now_countdown, "omp-countdown")
     now_row.pack_start(owner.lbl_now_countdown, False, False, 0)
 
     owner.lbl_now_retry = Gtk.Label(label="")
@@ -181,6 +186,7 @@ def _build_player_strip(owner):
     owner.chk_playlist_autostart = Gtk.CheckButton(label="Autostart")
     owner.btn_play = Gtk.Button(label="▶  Play")
     owner.btn_play.connect("clicked", owner.on_play_pause)
+    add_class(owner.btn_play, "suggested-action")
     owner.btn_stop_pl = Gtk.Button(label="■")
     owner.btn_stop_pl.connect("clicked", owner.on_stop_play)
     owner.btn_next = Gtk.Button(label="▶▶")
@@ -533,12 +539,14 @@ def _build_control_panel(owner):
     owner.chk_encoder_autostart = Gtk.CheckButton(label="Autostart")
     owner.btn_start = Gtk.Button(label="▶  Start")
     owner.btn_start.connect("clicked", owner.on_start)
+    add_class(owner.btn_start, "omp-start")
     owner.btn_restart_enc = Gtk.Button(label="↻  Restart encoder")
     owner.btn_restart_enc.set_sensitive(False)
     owner.btn_restart_enc.connect("clicked", owner.on_restart_enc)
     owner.btn_stop_enc = Gtk.Button(label="■  Stop")
     owner.btn_stop_enc.set_sensitive(False)
     owner.btn_stop_enc.connect("clicked", owner.on_stop_enc)
+    add_class(owner.btn_stop_enc, "omp-stop")
     owner.btn_show_log = Gtk.Button(label="Log")
     owner.btn_show_log.connect("clicked", owner.on_show_log)
     btn_save = Gtk.Button(label="Save config")
