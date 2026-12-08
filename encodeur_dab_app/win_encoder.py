@@ -240,6 +240,13 @@ class EncoderMixin:
         self._update_sls_pad_estimate()
 
     def on_codec_change(self, combo):
+        # only when someone changes it: at config load a modal dialog blocked the start-up
+        # (and the encoder autostart) until clicked, on an unattended machine too
+        if getattr(self, "_applying_config", False):
+            if self.cmb_channels.get_active() == 0 and self.cmb_codec.get_active() == 2:
+                self.log("WARNING: HE-AAC v2 (SBR + PS) requires stereo: odr-audioenc will refuse "
+                         "to start. Choose Stereo or another codec profile.")
+            return
         if self.cmb_channels.get_active() == 0 and self.cmb_codec.get_active() == 2:
             self._msg_warn("Invalid combination according to ETSI EN 300 401:\n"
                            "HE-AAC v2 (SBR + PS) requires a stereo signal.\n"

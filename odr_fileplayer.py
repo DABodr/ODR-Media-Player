@@ -469,6 +469,26 @@ class ODRFilePlayer(
 # ============================================================
 if __name__ == "__main__":
     import locale
+    import sys
+    from encodeur_dab_app.instance import acquire_instance_lock, lock_holder_pid
     locale.setlocale(locale.LC_NUMERIC, "C")
+    _instance_lock = acquire_instance_lock()
+    if _instance_lock is None:
+        # a second instance would overwrite the DLS / slides / PAD sockets of the one on air
+        pid = lock_holder_pid()
+        dialog = Gtk.MessageDialog(
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK,
+            text="ODR Media Player is already running.",
+        )
+        dialog.format_secondary_text(
+            (f"It runs as process {pid}. " if pid else "")
+            + "A second instance would replace the DLS, the slides and the PAD link "
+            "of the one on air: use the open window."
+        )
+        dialog.set_title("ODR Media Player")
+        dialog.run()
+        dialog.destroy()
+        sys.exit(1)
     app = ODRFilePlayer()
     Gtk.main()
