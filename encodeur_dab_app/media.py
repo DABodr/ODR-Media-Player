@@ -30,7 +30,7 @@ from .constants import (
     SLIDE_INPUT_DIR,
     SLIDE_INPUT_FILE,
 )
-from .dls import sanitize_broadcast_metadata
+from .dls import sanitize_broadcast_metadata, strip_track_number
 
 
 MUSICBRAINZ_USER_AGENT = "ODR-MediaPlayer/1.0 (local-radio-workstation)"
@@ -663,7 +663,7 @@ def _append_query_variant(variants, artist, value):
 
 
 def _clean_artwork_artist_query(value):
-    value = re.sub(r"^\s*\d+[\W_]+", "", (value or "").strip(), flags=re.IGNORECASE)
+    value = strip_track_number(value)
     value = re.sub(r"\b(?:feat|featuring|ft)\.?\b.*$", "", value, flags=re.IGNORECASE)
     value = re.sub(r"\s+", " ", value)
     return value.strip(" -_")
@@ -677,7 +677,7 @@ def _lead_artwork_artist_query(value):
 
 
 def _clean_artwork_title_query(value):
-    value = re.sub(r"^\s*\d+[\W_]+", "", (value or "").strip(), flags=re.IGNORECASE)
+    value = strip_track_number(value)
     value = re.sub(r"\s*[\(\[]\s*(?:radio|club|extended|mix|remix|edit|version)[^)\]]*[\)\]]\s*$", "", value, flags=re.IGNORECASE)
     value = re.sub(r"\s*-\s*(?:radio|club|extended|mix|remix|edit|version).*$", "", value, flags=re.IGNORECASE)
     value = re.sub(r"\s+", " ", value)
@@ -685,7 +685,7 @@ def _clean_artwork_title_query(value):
 
 
 def _clean_artwork_album_query(value):
-    value = re.sub(r"^\s*\d+[\W_]+", "", (value or "").strip(), flags=re.IGNORECASE)
+    value = strip_track_number(value)
     value = re.sub(r"\s+", " ", value)
     return value.strip(" -_")
 

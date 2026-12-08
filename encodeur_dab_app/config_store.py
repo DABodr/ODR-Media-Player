@@ -1,5 +1,30 @@
 import configparser
 import os
+import tempfile
+
+
+def atomic_write_text(path, text):
+    """Write a whole file at once: temp file in the same directory, then rename.
+    A reader (odr-padenc for the DLS) never sees a half-written file, and a power cut
+    during the write keeps the previous version instead of an empty / cut file."""
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, temp_path = tempfile.mkstemp(prefix=".tmp-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.chmod(temp_path, 0o644)
+        except OSError:
+            pass
+        os.replace(temp_path, path)
+    except BaseException:
+        try:
+            os.unlink(temp_path)
+        except OSError:
+            pass
+        raise
 
 
 def read_config_file(path):
@@ -56,13 +81,10 @@ def write_flat_config(path, settings, playlist):
         "PlaylistOverrides",
     ]
 
-    with open(path, "w", encoding="utf-8") as handle:
-        for key in ordered_keys:
-            handle.write(f"{key}={settings.get(key, '')}\n")
-        for entry in settings.get("__sls_logos__", []):
-            handle.write(f"SLSLogo={entry}\n")
-        for entry in playlist:
-            handle.write(f"PLEntry={entry}\n")
+    lines = [f"{key}={settings.get(key, '')}\n" for key in ordered_keys]
+    lines += [f"SLSLogo={entry}\n" for entry in settings.get("__sls_logos__", [])]
+    lines += [f"PLEntry={entry}\n" for entry in playlist]
+    atomic_write_text(path, "".join(lines))
 
 
 def _read_flat_config(lines):
