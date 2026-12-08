@@ -19,6 +19,7 @@ class AppConfig:
     channels: int = 1
     zmq_out: str = "tcp://localhost:9000"
     zmq_out2: str = ""
+    theme: str = "dark"
     edi_identifier: str = ""
     edi_fec: int = 0
     silence: int = 180
@@ -58,6 +59,7 @@ class AppConfig:
             channels=_as_int(settings.get("Channels"), 1),
             zmq_out=settings.get("ZmqOut", "tcp://localhost:9000"),
             zmq_out2=settings.get("ZmqOut2", ""),
+            theme=settings.get("Theme", "dark") if settings.get("Theme") in ("dark", "light") else "dark",
             edi_identifier=settings.get("EdiIdentifier", ""),
             edi_fec=_as_int(settings.get("EdiFec"), 0),
             silence=_as_int(settings.get("Silence"), 180),
@@ -100,6 +102,7 @@ class AppConfig:
             "Channels": str(self.channels),
             "ZmqOut": self.zmq_out,
             "ZmqOut2": self.zmq_out2,
+            "Theme": self.theme,
             "EdiIdentifier": self.edi_identifier,
             "EdiFec": str(self.edi_fec),
             "Silence": str(self.silence),

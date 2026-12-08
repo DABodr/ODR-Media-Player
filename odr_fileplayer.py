@@ -93,6 +93,7 @@ from encodeur_dab_app.pulseaudio import (
 from encodeur_dab_app.runtime_state import RuntimeState
 from encodeur_dab_app.ui import set_status_label_markup, show_message
 from encodeur_dab_app.view_builders import build_ui
+from encodeur_dab_app import theme
 from encodeur_dab_app.theme import COLORS as THEME_COLORS
 from encodeur_dab_app import updater
 from encodeur_dab_app.version import __version__
@@ -1409,7 +1410,7 @@ class ODRFilePlayer(Gtk.Window):
         cell.set_property("foreground-set", True)
         cell.set_property(
             "foreground",
-            THEME_COLORS["faint"] if not enabled else ("#ffffff" if is_group else THEME_COLORS["text"]),
+            THEME_COLORS["faint"] if not enabled else (THEME_COLORS["strong"] if is_group else THEME_COLORS["text"]),
         )
         cell.set_property("background-set", bool(is_current and not is_group))
         if is_current and not is_group:
@@ -4245,6 +4246,22 @@ class ODRFilePlayer(Gtk.Window):
     # ============================================================
     # MISE À JOUR
     # ============================================================
+    def _set_theme(self, mode):
+        mode = theme.apply_theme(mode)
+        self.btn_theme.set_label(theme.toggle_label(mode))
+        self.btn_theme.set_tooltip_text(theme.toggle_tooltip(mode))
+        # colours set by code (playlist rows, status labels, now-playing markup) follow the palette
+        if hasattr(self, "tv_pl"):
+            self.tv_pl.queue_draw()
+        if hasattr(self, "lbl_audio_st"):
+            self._update_status()
+        if hasattr(self, "lbl_now"):
+            self._set_now_playing_label(self.playlist.current_track() if self.runtime.proc_player else None)
+
+    def on_toggle_theme(self, btn):
+        self._set_theme("light" if theme.current_mode() == "dark" else "dark")
+        self.save_config()
+
     def _set_update_button(self, text, highlight=False, sensitive=True):
         self.btn_update.set_label(text)
         self.btn_update.set_sensitive(sensitive)
@@ -4421,6 +4438,7 @@ class ODRFilePlayer(Gtk.Window):
             zmq_out2=self._get_output2_uri(),
             edi_identifier=self.txt_edi_identifier.get_text().strip(),
             edi_fec=int(self.spn_edi_fec.get_value()),
+            theme=theme.current_mode(),
             silence=int(self.spn_silence.get_value()),
             sample_rate=self.cmb_samplerate.get_active(),
             codec=self.cmb_codec.get_active(),
@@ -4478,6 +4496,7 @@ class ODRFilePlayer(Gtk.Window):
             else:
                 self.cmb_output2_proto.set_active(0)
             self.txt_edi_identifier.set_text(config.edi_identifier or "")
+            self._set_theme(config.theme)
             self.spn_edi_fec.set_value(max(0, min(5, config.edi_fec)))
             self.spn_silence.set_value(config.silence)
             self.cmb_samplerate.set_active(config.sample_rate)

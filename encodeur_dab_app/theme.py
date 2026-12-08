@@ -1,12 +1,16 @@
-"""Dark theme in the DABcast colours (GTK 3 CSS on top of the dark variant of the system theme).
+"""Dark / light theme in the DABcast colours (GTK 3 CSS on top of the dark or light variant
+of the system theme), chosen with the ☀ / ☾ button of the title bar (config key Theme).
 
 Colours used by code (Pango markup, cell renderers) come from COLORS so the whole window
-stays consistent; never hard-code black / white text there (unreadable on the dark theme).
+stays consistent; never hard-code black / white text there (unreadable on one of the themes).
+COLORS is updated in place when the theme changes: modules keep their reference to it.
 """
 
 from gi.repository import Gdk, Gtk
 
-COLORS = {
+THEMES = ("dark", "light")
+
+DARK = {
     "bg": "#111318",
     "bg_soft": "#0d0f14",
     "card": "#181b22",
@@ -23,7 +27,31 @@ COLORS = {
     "blue": "#3498db",
     "blue_dark": "#21618c",
     "accent": "#4fc3f7",
+    "strong": "#ffffff",
 }
+
+LIGHT = {
+    "bg": "#f3f5f9",
+    "bg_soft": "#e8ecf3",
+    "card": "#ffffff",
+    "surface2": "#eef1f6",
+    "surface3": "#dde3ed",
+    "text": "#1c2333",
+    "muted": "#5a6478",
+    "faint": "#9aa3b5",
+    "border": "#cfd6e3",
+    "green": "#1e9e57",
+    "green_dark": "#27ae60",
+    "red": "#c0392b",
+    "orange": "#d35400",
+    "blue": "#2b7bbf",
+    "blue_dark": "#3a83c4",
+    "accent": "#1f78b4",
+    "strong": "#0d1220",
+}
+
+COLORS = dict(DARK)
+_state = {"provider": None, "mode": None}
 
 CSS = """
 window, .background {{ background-color: {bg}; color: {text}; }}
@@ -98,24 +126,49 @@ tooltip, tooltip.background {{ background-color: {surface3}; color: {text}; bord
 messagedialog .dialog-action-area button {{ border-radius: 0; }}
 separator {{ background-color: {border}; }}
 
-label.omp-now-title {{ font-size: 13pt; font-weight: 700; color: #ffffff; }}
+label.omp-now-title {{ font-size: 13pt; font-weight: 700; color: {strong}; }}
+button.omp-theme {{ padding: 2px 8px; font-size: 12pt; }}
 label.omp-countdown {{ color: {muted}; font-family: monospace; }}
 .omp-now-strip > border {{ border-color: {surface3}; background-color: {bg_soft}; }}
 """
 
 
-def apply_theme():
+def normalize_mode(mode):
+    return mode if mode in THEMES else "dark"
+
+
+def current_mode():
+    return _state["mode"] or "dark"
+
+
+def apply_theme(mode="dark"):
+    mode = normalize_mode(mode)
+    COLORS.clear()
+    COLORS.update(DARK if mode == "dark" else LIGHT)
     settings = Gtk.Settings.get_default()
     if settings is not None:
-        settings.set_property("gtk-application-prefer-dark-theme", True)
-    provider = Gtk.CssProvider()
+        settings.set_property("gtk-application-prefer-dark-theme", mode == "dark")
+    provider = _state["provider"]
+    if provider is None:
+        provider = Gtk.CssProvider()
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        _state["provider"] = provider
     provider.load_from_data(CSS.format(**COLORS).encode("utf-8"))
-    screen = Gdk.Screen.get_default()
-    if screen is not None:
-        Gtk.StyleContext.add_provider_for_screen(
-            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-    return provider
+    _state["mode"] = mode
+    return mode
+
+
+def toggle_label(mode):
+    # the button shows what a click gives
+    return "☀" if normalize_mode(mode) == "dark" else "☾"
+
+
+def toggle_tooltip(mode):
+    return "Light theme" if normalize_mode(mode) == "dark" else "Dark theme"
 
 
 def add_class(widget, *names):

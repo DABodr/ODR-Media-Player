@@ -45,5 +45,14 @@ class FlatConfigRoundTripTest(unittest.TestCase):
         self.assertEqual(logos, ["/a.png"])
 
 
+class ThemeConfigTest(unittest.TestCase):
+    def test_theme_key(self):
+        from encodeur_dab_app.app_config import AppConfig
+        self.assertEqual(AppConfig.from_storage({}, []).theme, "dark")            # old configs
+        self.assertEqual(AppConfig.from_storage({"Theme": "light"}, []).theme, "light")
+        self.assertEqual(AppConfig.from_storage({"Theme": "pink"}, []).theme, "dark")
+        self.assertEqual(AppConfig(theme="light").to_storage()[0]["Theme"], "light")
+
+
 if __name__ == "__main__":
     unittest.main()

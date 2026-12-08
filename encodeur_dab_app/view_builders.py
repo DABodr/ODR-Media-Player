@@ -3,7 +3,7 @@ from gi.repository import Gdk, Gtk
 from .app_config import DEFAULT_DLS_TEXT
 from .constants import BITRATES, PAD_LENGTHS
 from .encoder import EDI_IDENTIFIER_MAX, OUTPUT_PROTOCOLS
-from .theme import add_class, apply_theme
+from .theme import add_class, apply_theme, current_mode, toggle_label, toggle_tooltip
 from .version import __version__
 
 
@@ -41,6 +41,12 @@ def _build_headerbar(owner):
     owner.btn_update.set_tooltip_text("Check for a new version of ODR Media Player")
     owner.btn_update.connect("clicked", owner.on_update)
     hb.pack_end(owner.btn_update)
+
+    owner.btn_theme = Gtk.Button(label=toggle_label(current_mode()))
+    owner.btn_theme.set_tooltip_text(toggle_tooltip(current_mode()))
+    add_class(owner.btn_theme, "omp-theme")
+    owner.btn_theme.connect("clicked", owner.on_toggle_theme)
+    hb.pack_end(owner.btn_theme)
 
     owner.set_titlebar(hb)
 
