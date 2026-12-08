@@ -28,6 +28,20 @@ class EncoderOptions:
     sls_default_logo: bool
     slide_dir: str
     slide_wait: int
+    # optional second output (backup / second mux), same URI forms as zmq_out; "" = none
+    zmq_out2: str = ""
+    # EDI only: name sent in the ODRv TAG (shown by the mux), PFT FEC for EDI/UDP (0 = off)
+    edi_identifier: str = ""
+    edi_fec: int = 0
+
+
+# Output protocols, as offered by the UI (index) and stored in the config URI:
+#   tcp://host:port      ZMQ        -> odr-audioenc -o tcp://host:port
+#   udp://host:port      EDI / UDP  -> odr-audioenc -e udp://host:port
+#   edi+tcp://host:port  EDI / TCP  -> odr-audioenc -e tcp://host:port (the mux listens)
+OUTPUT_PROTOCOLS = ["ZMQ (tcp)", "EDI (udp)", "EDI (tcp)"]
+_PROTO_SCHEMES = ["tcp", "udp", "edi+tcp"]
+EDI_IDENTIFIER_MAX = 32
 
 
 _VU_RE = re.compile(r"In: \[([^|]*)\|([^\]]*)\]")
@@ -57,7 +71,12 @@ def build_audio_cmd(options):
     elif options.codec_index == 2:
         parts.extend(["--sbr", "--ps"])
 
-    output_flag = "-e" if _is_edi_uri(options.zmq_out) else "-o"
+    output_flag, output_uri = output_target(options.zmq_out)
+    extra_outputs = []
+    second = (options.zmq_out2 or "").strip()
+    if second and second != options.zmq_out:
+        extra_outputs.extend(output_target(second))
+    edi_uris = [uri for uri in (options.zmq_out, second) if uri and output_target(uri)[0] == "-e"]
 
     parts.extend(
         [
@@ -77,9 +96,16 @@ def build_audio_cmd(options):
             "-g",
             str(int(options.gain)),
             output_flag,
-            options.zmq_out,
+            output_uri,
         ]
     )
+    parts.extend(extra_outputs)
+    if edi_uris:
+        identifier = (options.edi_identifier or "").strip()[:EDI_IDENTIFIER_MAX]
+        if identifier:
+            parts.append(f"--identifier={identifier}")
+        if int(options.edi_fec or 0) > 0 and any(output_protocol_index(u) == 1 for u in edi_uris):
+            parts.append(f"--fec={int(options.edi_fec)}")
 
     if use_pad(options):
         parts.extend(["-p", options.pad_len or "58", "-P", PAD_ID])
@@ -177,8 +203,29 @@ def _bar_percent(bar):
     return int(active * 100 / len(bar))
 
 
-def _is_edi_uri(uri):
+def output_protocol_index(uri):
     try:
-        return (urlparse(uri or "").scheme or "").lower() == "udp"
+        scheme = (urlparse(uri or "").scheme or "").lower()
     except Exception:
-        return False
+        scheme = ""
+    return _PROTO_SCHEMES.index(scheme) if scheme in _PROTO_SCHEMES else 0
+
+
+def make_output_uri(proto_index, host, port):
+    scheme = _PROTO_SCHEMES[proto_index] if 0 <= proto_index < len(_PROTO_SCHEMES) else "tcp"
+    return f"{scheme}://{(host or '').strip() or 'localhost'}:{int(port) or 9000}"
+
+
+def output_target(uri):
+    """(odr-audioenc flag, URI given to it) for a stored output URI."""
+    uri = (uri or "").strip()
+    index = output_protocol_index(uri)
+    if index == 2:
+        return "-e", "tcp://" + uri.split("://", 1)[1]
+    if index == 1:
+        return "-e", uri
+    return "-o", uri
+
+
+def output_label(uri):
+    return OUTPUT_PROTOCOLS[output_protocol_index(uri)]

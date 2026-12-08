@@ -18,6 +18,9 @@ class AppConfig:
     bitrate: str = "128"
     channels: int = 1
     zmq_out: str = "tcp://localhost:9000"
+    zmq_out2: str = ""
+    edi_identifier: str = ""
+    edi_fec: int = 0
     silence: int = 180
     sample_rate: int = 1
     codec: int = 1
@@ -54,6 +57,9 @@ class AppConfig:
             bitrate=settings.get("Bitrate", "128"),
             channels=_as_int(settings.get("Channels"), 1),
             zmq_out=settings.get("ZmqOut", "tcp://localhost:9000"),
+            zmq_out2=settings.get("ZmqOut2", ""),
+            edi_identifier=settings.get("EdiIdentifier", ""),
+            edi_fec=_as_int(settings.get("EdiFec"), 0),
             silence=_as_int(settings.get("Silence"), 180),
             sample_rate=_as_int(settings.get("SampleRate"), 1),
             codec=_as_int(settings.get("Codec"), 1),
@@ -93,6 +99,9 @@ class AppConfig:
             "Bitrate": self.bitrate,
             "Channels": str(self.channels),
             "ZmqOut": self.zmq_out,
+            "ZmqOut2": self.zmq_out2,
+            "EdiIdentifier": self.edi_identifier,
+            "EdiFec": str(self.edi_fec),
             "Silence": str(self.silence),
             "SampleRate": str(self.sample_rate),
             "Codec": str(self.codec),

@@ -2,6 +2,7 @@ from gi.repository import Gdk, Gtk
 
 from .app_config import DEFAULT_DLS_TEXT
 from .constants import BITRATES, PAD_LENGTHS
+from .encoder import EDI_IDENTIFIER_MAX, OUTPUT_PROTOCOLS
 
 
 def build_ui(owner):
@@ -267,7 +268,7 @@ def _build_encoding_panel(owner):
     owner.spn_gain.set_size_request(80, -1)
 
     owner.cmb_output_proto = Gtk.ComboBoxText()
-    for p in ["ZMQ (tcp)", "EDI (udp)"]:
+    for p in OUTPUT_PROTOCOLS:
         owner.cmb_output_proto.append_text(p)
     owner.cmb_output_proto.set_active(0)
     owner.cmb_output_proto.set_size_request(105, -1)
@@ -283,6 +284,39 @@ def _build_encoding_panel(owner):
     owner.spn_output_port.set_width_chars(6)
     owner.spn_output_port.set_size_request(95, -1)
 
+    # optional second output: backup mux, or a second mux fed with the same audio
+    owner.cmb_output2_proto = Gtk.ComboBoxText()
+    for p in ["Off", *OUTPUT_PROTOCOLS]:
+        owner.cmb_output2_proto.append_text(p)
+    owner.cmb_output2_proto.set_active(0)
+    owner.cmb_output2_proto.set_size_request(105, -1)
+
+    owner.txt_output2_host = Gtk.Entry()
+    owner.txt_output2_host.set_width_chars(14)
+    owner.txt_output2_host.set_max_width_chars(24)
+    owner.txt_output2_host.set_size_request(170, -1)
+
+    owner.spn_output2_port = Gtk.SpinButton.new_with_range(1, 65535, 1)
+    owner.spn_output2_port.set_value(9000)
+    owner.spn_output2_port.set_width_chars(6)
+    owner.spn_output2_port.set_size_request(95, -1)
+
+    owner.txt_edi_identifier = Gtk.Entry()
+    owner.txt_edi_identifier.set_max_length(EDI_IDENTIFIER_MAX)
+    owner.txt_edi_identifier.set_width_chars(12)
+    owner.txt_edi_identifier.set_placeholder_text("optional")
+    owner.txt_edi_identifier.set_tooltip_text(
+        "EDI outputs only: name sent to the multiplex in the ODRv TAG (32 characters max)."
+    )
+
+    owner.spn_edi_fec = Gtk.SpinButton.new_with_range(0, 5, 1)
+    owner.spn_edi_fec.set_value(0)
+    owner.spn_edi_fec.set_width_chars(3)
+    owner.spn_edi_fec.set_tooltip_text(
+        "EDI (udp) only: PFT forward error correction, lost packets the mux can rebuild. "
+        "0 = off. Use 2-3 over the Internet."
+    )
+
     owner.spn_silence = Gtk.SpinButton.new_with_range(0, 3600, 1)
     owner.spn_silence.set_value(180)
     owner.spn_silence.set_width_chars(6)
@@ -290,8 +324,10 @@ def _build_encoding_panel(owner):
 
     row1 = Gtk.Box(spacing=8)
     row2 = Gtk.Box(spacing=8)
+    row3 = Gtk.Box(spacing=8)
     panel.pack_start(row1, False, False, 0)
     panel.pack_start(row2, False, False, 0)
+    panel.pack_start(row3, False, False, 0)
 
     def add_inline(container, label_text, widget):
         field = Gtk.Box(spacing=6)
@@ -311,6 +347,12 @@ def _build_encoding_panel(owner):
     add_inline(row2, "URL", owner.txt_output_host)
     add_inline(row2, "Port", owner.spn_output_port)
     add_inline(row2, "Silence warn", owner.spn_silence)
+
+    add_inline(row3, "Output 2", owner.cmb_output2_proto)
+    add_inline(row3, "URL", owner.txt_output2_host)
+    add_inline(row3, "Port", owner.spn_output2_port)
+    add_inline(row3, "EDI ID", owner.txt_edi_identifier)
+    add_inline(row3, "EDI FEC", owner.spn_edi_fec)
 
     return frame
 
