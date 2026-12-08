@@ -44,7 +44,10 @@ from encodeur_dab_app.encoder import (
     codec_label,
     decode_exit_status,
     is_running,
+    make_output_uri,
     output_endpoint_parts,
+    output_label,
+    output_protocol_index,
     parse_audioenc_chunk,
     set_nonblocking,
     use_pad,
@@ -305,12 +308,19 @@ class ODRFilePlayer(Gtk.Window):
     # CONSTRUCTION UI
     # ============================================================
     def _get_output_uri(self):
-        host = self.txt_output_host.get_text().strip() or "localhost"
-        port = int(self.spn_output_port.get_value()) or 9000
-        addr = f"{host}:{port}"
-        if self.cmb_output_proto.get_active() == 1:
-            return f"udp://{addr}"
-        return f"tcp://{addr}"
+        return make_output_uri(
+            self.cmb_output_proto.get_active(),
+            self.txt_output_host.get_text(),
+            int(self.spn_output_port.get_value()),
+        )
+
+    def _get_output2_uri(self):
+        # "" when Output 2 is Off or has no address
+        proto = self.cmb_output2_proto.get_active() - 1
+        host = self.txt_output2_host.get_text().strip()
+        if proto < 0 or not host:
+            return ""
+        return make_output_uri(proto, host, int(self.spn_output2_port.get_value()))
 
     def _build_ui(self):
         build_ui(self)
@@ -328,6 +338,11 @@ class ODRFilePlayer(Gtk.Window):
             (self.cmb_output_proto, "changed"),
             (self.txt_output_host, "changed"),
             (self.spn_output_port, "value-changed"),
+            (self.cmb_output2_proto, "changed"),
+            (self.txt_output2_host, "changed"),
+            (self.spn_output2_port, "value-changed"),
+            (self.txt_edi_identifier, "changed"),
+            (self.spn_edi_fec, "value-changed"),
         ]
         for widget, signal in watched:
             widget.connect(signal, self.on_encoder_settings_changed)
@@ -3475,6 +3490,9 @@ class ODRFilePlayer(Gtk.Window):
             self.cmb_pad_len.get_active_text() or "58",
             int(self.spn_gain.get_value()),
             self._get_output_uri(),
+            self._get_output2_uri(),
+            self.txt_edi_identifier.get_text().strip(),
+            int(self.spn_edi_fec.get_value()),
             # odr-padenc command: slideshow on / off (-d) and slide interval (-s)
             build_pad_cmd(self._encoder_options()),
         )
@@ -3500,6 +3518,9 @@ class ODRFilePlayer(Gtk.Window):
             gain=int(self.spn_gain.get_value()),
             silence=int(self.spn_silence.get_value()),
             zmq_out=self._get_output_uri(),
+            zmq_out2=self._get_output2_uri(),
+            edi_identifier=self.txt_edi_identifier.get_text().strip(),
+            edi_fec=int(self.spn_edi_fec.get_value()),
             pad_len=self.cmb_pad_len.get_active_text() or "58",
             default_dls_text=self.txt_dls.get_text(),
             force_default_dls=self.chk_force_default_dls.get_active(),
@@ -4112,9 +4133,11 @@ class ODRFilePlayer(Gtk.Window):
         self.lbl_mon_samplerate.set_text(options.samplerate_text or "—")
         self.lbl_mon_channels.set_text(channels_label(options.channels_index))
         self.lbl_mon_gain.set_text(f"{options.gain} dB")
-        self.lbl_mon_output_mode.set_text(
-            "EDI (udp)" if self.cmb_output_proto.get_active() == 1 else "ZMQ (tcp)"
-        )
+        mode_text = output_label(options.zmq_out)
+        if options.zmq_out2:
+            out2_addr, out2_port = output_endpoint_parts(options.zmq_out2)
+            mode_text += f" + {output_label(options.zmq_out2)} {out2_addr}:{out2_port}"
+        self.lbl_mon_output_mode.set_text(mode_text)
         self.lbl_mon_out_addr.set_text(out_addr or "—")
         self.lbl_mon_out_port.set_text(out_port or "—")
 
@@ -4223,6 +4246,9 @@ class ODRFilePlayer(Gtk.Window):
             bitrate=self.cmb_bitrate.get_active_text() or "128",
             channels=self.cmb_channels.get_active(),
             zmq_out=self._get_output_uri(),
+            zmq_out2=self._get_output2_uri(),
+            edi_identifier=self.txt_edi_identifier.get_text().strip(),
+            edi_fec=int(self.spn_edi_fec.get_value()),
             silence=int(self.spn_silence.get_value()),
             sample_rate=self.cmb_samplerate.get_active(),
             codec=self.cmb_codec.get_active(),
@@ -4262,15 +4288,25 @@ class ODRFilePlayer(Gtk.Window):
             self.cmb_channels.set_active(config.channels)
             _uri = config.zmq_out or "tcp://localhost:9000"
             host, port = output_endpoint_parts(_uri)
-            if _uri.startswith("udp://"):
-                self.cmb_output_proto.set_active(1)
-            else:
-                self.cmb_output_proto.set_active(0)
+            self.cmb_output_proto.set_active(output_protocol_index(_uri))
             self.txt_output_host.set_text(host if host and host != "—" else "localhost")
             try:
                 self.spn_output_port.set_value(int(port))
             except (TypeError, ValueError):
                 self.spn_output_port.set_value(9000)
+            _uri2 = (config.zmq_out2 or "").strip()
+            if _uri2:
+                host2, port2 = output_endpoint_parts(_uri2)
+                self.cmb_output2_proto.set_active(output_protocol_index(_uri2) + 1)
+                self.txt_output2_host.set_text(host2 if host2 and host2 != "—" else "")
+                try:
+                    self.spn_output2_port.set_value(int(port2))
+                except (TypeError, ValueError):
+                    self.spn_output2_port.set_value(9000)
+            else:
+                self.cmb_output2_proto.set_active(0)
+            self.txt_edi_identifier.set_text(config.edi_identifier or "")
+            self.spn_edi_fec.set_value(max(0, min(5, config.edi_fec)))
             self.spn_silence.set_value(config.silence)
             self.cmb_samplerate.set_active(config.sample_rate)
             self.cmb_codec.set_active(config.codec)
