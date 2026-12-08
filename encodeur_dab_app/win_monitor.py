@@ -5,8 +5,9 @@ Mixin of the main window (odr_fileplayer.ODRFilePlayer): methods use the window 
 import os
 import re
 import subprocess
+import threading
 import time
-from gi.repository import Gst
+from gi.repository import GLib, Gst
 from .constants import DLS_FILE, SLIDE_DUMP, SLIDE_INPUT_FILE
 from .encoder import (
     channels_label,
@@ -21,7 +22,6 @@ from .player import (
     is_pulse_monitor_source,
     is_pulse_source,
     is_stream_url,
-    now_playing_label,
 )
 from .pulseaudio import current_captured_app_info
 from .theme import COLORS as THEME_COLORS
@@ -42,6 +42,8 @@ class MonitorMixin:
         return True
 
     def _refresh_app_audio_title(self):
+        # Runs every second in the GTK thread: the pactl / wmctrl calls (tens of ms each, up to
+        # their timeouts when PipeWire hangs) go to a worker thread, one at a time, every 2 s.
         track = self.playlist.current_track()
         if self.runtime.proc_player is None or track is None:
             return
@@ -49,22 +51,45 @@ class MonitorMixin:
             return
         if track.manual_metadata:
             return
-        app_info = current_captured_app_info()
-        if app_info:
-            try:
-                track.source_pid = int(app_info.get("process_id") or 0)
-            except (TypeError, ValueError):
-                track.source_pid = 0
-            track.source_app_name = str(app_info.get("app_name") or track.source_app_name or "").strip()
-        if int(getattr(track, "source_pid", 0) or 0) <= 0:
+        if getattr(self, "_app_audio_title_busy", False):
             return
         now = time.monotonic()
         if (now - self._last_app_audio_title_refresh) < 2.0:
             return
         self._last_app_audio_title_refresh = now
+        self._app_audio_title_busy = True
+        known_pid = int(getattr(track, "source_pid", 0) or 0)
 
-        title = self._window_title_for_pid(track.source_pid)
-        title = self._clean_app_audio_title(title)
+        def work():
+            try:
+                app_info = current_captured_app_info()
+            except Exception:
+                app_info = {}
+            pid = known_pid
+            if app_info:
+                try:
+                    pid = int(app_info.get("process_id") or 0)
+                except (TypeError, ValueError):
+                    pid = 0
+            title = self._clean_app_audio_title(self._window_title_for_pid(pid)) if pid > 0 else ""
+            GLib.idle_add(self._apply_app_audio_title, track, app_info, pid, title)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _apply_app_audio_title(self, track, app_info, pid, title):
+        self._app_audio_title_busy = False
+        # the source may have changed while the worker ran
+        if (
+            self.runtime.proc_player is None
+            or self.playlist.current_track() is not track
+            or track.manual_metadata
+        ):
+            return False
+        if app_info:
+            track.source_pid = pid
+            track.source_app_name = str(app_info.get("app_name") or track.source_app_name or "").strip()
+        if int(getattr(track, "source_pid", 0) or 0) <= 0:
+            return False
         if not title and app_info:
             app_name = str(app_info.get("app_name") or "").strip()
             media_name = str(app_info.get("media_name") or "").strip()
@@ -73,7 +98,7 @@ class MonitorMixin:
             else:
                 title = app_name
         if not title:
-            return
+            return False
 
         next_artist = ""
         next_title = title
@@ -83,16 +108,16 @@ class MonitorMixin:
             next_title = split_title
 
         if next_artist == track.artist and next_title == track.title:
-            return
+            return False
 
         track.artist = next_artist
         track.title = next_title
-        info = now_playing_label(track)
         self._set_now_playing_label(track)
         self._refresh_playlist_track_row(self.playlist.current_idx)
         self.write_dls_file(track)
         self._update_sls_source_preview(track_override=track)
         self._update_monitor()
+        return False
 
     def _window_title_for_pid(self, pid):
         # The app-audio title refresh runs in the GTK timer loop. Keep the
