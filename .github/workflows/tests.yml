@@ -10,7 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'   # Raspberry Pi OS / Debian 12
       - name: Compile
-        run: python3 -m py_compile odr_fileplayer.py encodeur_dab_app/*.py
+        run: python -m py_compile odr_fileplayer.py encodeur_dab_app/*.py
+      - name: Undefined names (pyflakes)
+        run: |
+          python -m pip install --quiet pyflakes
+          python -m pyflakes odr_fileplayer.py encodeur_dab_app/*.py tests/*.py | tee pyflakes.txt || true
+          ! grep -E "undefined name|redefinition of unused|import \*" pyflakes.txt
       - name: Unit tests
-        run: python3 -m unittest discover -s tests -t . -v
+        run: python -m unittest discover -s tests -t . -v
