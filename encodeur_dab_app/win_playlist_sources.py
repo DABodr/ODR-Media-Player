@@ -6,6 +6,7 @@ import urllib.parse
 import os
 import re
 import threading
+import time
 from gi.repository import GLib, Gdk, Gtk
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from .media import (
@@ -461,7 +462,13 @@ class PlaylistSourcesMixin:
         if tracks:
             for track in tracks:
                 self.playlist.append(track)
-            self._refresh_pl()
+            # Rebuilding the whole list after every batch of 24 was quadratic (2146 tracks:
+            # ~90 rebuilds, about 50 s of busy UI). At most once a second while loading;
+            # _finish_config_playlist_load() does the final refresh.
+            now = time.monotonic()
+            if now - getattr(self, "_import_refresh_at", 0.0) >= 1.0:
+                self._import_refresh_at = now
+                self._refresh_pl()
         if self._playlist_import_running and hasattr(self, "player_empty_hint"):
             self.player_empty_hint.set_markup(
                 f"<i>Loading saved playlist in background. {loaded_count}/{total_count} ready.</i>"

@@ -221,10 +221,10 @@ def _build_player_strip(owner):
     owner.chk_local_monitor.connect("toggled", owner.on_local_monitor_toggled)
     for widget in [
         owner.btn_prev,
-        owner.chk_playlist_autostart,
         owner.btn_play,
         owner.btn_stop_pl,
         owner.btn_next,
+        owner.chk_playlist_autostart,
         owner.chk_shuffle,
         owner.btn_repeat_mode,
         owner.chk_local_monitor,

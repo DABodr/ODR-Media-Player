@@ -30,7 +30,7 @@ from .constants import (
     SLIDE_INPUT_DIR,
     SLIDE_INPUT_FILE,
 )
-from .dls import sanitize_broadcast_metadata, strip_track_number
+from .dls import find_top_level, sanitize_broadcast_metadata, strip_track_number
 
 
 MUSICBRAINZ_USER_AGENT = "ODR-MediaPlayer/1.0 (local-radio-workstation)"
@@ -1472,8 +1472,9 @@ def split_artist_title(value):
         return "", ""
 
     for separator in (" - ", " — ", " -", " —", "- ", "— "):
-        if separator in value:
-            artist, title = value.split(separator, 1)
+        index = find_top_level(value, separator)
+        if index >= 0:
+            artist, title = value[:index], value[index + len(separator):]
             artist = artist.strip(" -—\t")
             title = title.strip(" -—\t")
             if artist and title:

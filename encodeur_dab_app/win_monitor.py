@@ -512,7 +512,11 @@ class MonitorMixin:
             if self.runtime.silence_warning_active:
                 self.log("Audio/data returned after warning.")
             self.runtime.reset_silence_state()
-            self.runtime.reset_player_recovery()
+            # keep the 30 s retry delay of a source restarted a moment ago: resetting it as soon
+            # as audio came back restarted a source failing every few seconds at once, each time
+            last_attempt = self.runtime.player_recovery_last_attempt_at
+            if last_attempt <= 0.0 or (now - last_attempt) >= 30.0:
+                self.runtime.reset_player_recovery()
             self.runtime.last_audioenc_data_at = now
             return
 

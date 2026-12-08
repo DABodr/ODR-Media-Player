@@ -3,6 +3,7 @@ import unittest
 from encodeur_dab_app.dls import (
     DLS_MAX_LEN,
     build_dls_content,
+    find_top_level,
     sanitize_broadcast_metadata,
     strip_track_number,
 )
@@ -78,3 +79,27 @@ class BuildDlsContentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FindTopLevelTest(unittest.TestCase):
+    def test_separator_inside_brackets_ignored(self):
+        value = "A (I want you - RmX) + B [x - y]"
+        self.assertEqual(find_top_level(value, " - "), -1)
+
+    def test_first_top_level_separator(self):
+        value = "Daft Punk - One More Time (Radio - Edit)"
+        self.assertEqual(find_top_level(value, " - "), len("Daft Punk"))
+
+    def test_unbalanced_closing_bracket(self):
+        self.assertEqual(find_top_level("A) - B", " - "), 2)
+
+
+class SameArtistTitleTest(unittest.TestCase):
+    def test_same_text_sends_title_alone(self):
+        out = build_dls_content("Def", True, True, "Dj Giova mix 6", "dj giova MIX 6")
+        self.assertEqual(out, "dj giova MIX 6\n")
+
+    def test_different_text_keeps_dl_plus(self):
+        out = build_dls_content("Def", True, True, "A", "B")
+        self.assertIn("DL_PLUS_TAG=4 0 0", out)
+        self.assertTrue(out.endswith("A - B\n"))

@@ -1,5 +1,10 @@
 from dataclasses import dataclass, field
 
+# A web address that ends by itself (EOS) this many times in a row, each time after less than
+# SHORT_STREAM_PLAY_S of playback, is a file (e.g. a .mp3 on a web server), not a live stream.
+SHORT_STREAM_PLAY_S = 60.0
+SHORT_STREAM_ENDS = 2
+
 
 @dataclass
 class RuntimeState:
@@ -37,6 +42,9 @@ class RuntimeState:
     player_recovery_path: str = ""
     player_recovery_last_attempt_at: float = 0.0
     player_recovery_count: int = 0
+    player_started_at: float = 0.0
+    short_end_path: str = ""
+    short_end_count: int = 0
 
     def reset_player_vu(self):
         self.player_vu_left = 0
@@ -57,6 +65,24 @@ class RuntimeState:
         self.silence_started_at = 0.0
         self.silence_warning_active = False
         self.silence_warning_kind = ""
+
+    def note_stream_end(self, path, normal_end, now):
+        """True when a web address keeps ending by itself after a short play (play the next track)."""
+        short = (
+            normal_end
+            and self.player_started_at > 0.0
+            and (now - self.player_started_at) < SHORT_STREAM_PLAY_S
+        )
+        if not short:
+            self.short_end_path, self.short_end_count = "", 0
+            return False
+        if path != self.short_end_path:
+            self.short_end_path, self.short_end_count = path, 0
+        self.short_end_count += 1
+        if self.short_end_count >= SHORT_STREAM_ENDS:
+            self.short_end_path, self.short_end_count = "", 0
+            return True
+        return False
 
     def reset_player_recovery(self):
         self.player_recovery_attempted = False

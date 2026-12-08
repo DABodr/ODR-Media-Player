@@ -180,6 +180,7 @@ class PlayerMixin:
 
         target_state = Gst.State.PAUSED if start_paused else Gst.State.PLAYING
         self.runtime.proc_player.set_state(target_state)
+        self.runtime.player_started_at = time.monotonic()
         if start_position_ns is not None and start_position_ns > 0:
             self.runtime.proc_player.get_state(2 * Gst.SECOND)
             self.runtime.proc_player.seek_simple(
@@ -327,7 +328,13 @@ class PlayerMixin:
             return False
         track = self.playlist.current_track()
         if self._is_live_playlist_track(track):
-            if self._schedule_live_player_recovery(reason):
+            if is_stream_url(track.path or "") and self.runtime.note_stream_end(
+                track.path, reason == "end of stream", time.monotonic()
+            ):
+                # a .mp3 on a web server, not a radio: it was restarted forever every few seconds
+                self.runtime.reset_player_recovery()
+                self.log("Player: this web address ends by itself, played as a file. Next track.")
+            elif self._schedule_live_player_recovery(reason):
                 return False
         self._stop_player()
         self._advance_next()
